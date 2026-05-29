@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pomodoro Student Timer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', sans-serif;
+        }
+        body {
+            background: #1e3a2f;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        .card {
+            max-width: 550px;
+            width: 100%;
+            background: white;
+            border-radius: 2rem;
+            padding: 1.8rem;
+            box-shadow: 0 20px 30px rgba(0,0,0,0.2);
+        }
+        h1 {
+            font-size: 1.7rem;
+            margin: 0 0 0.25rem;
+            color: #1e3a2f;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .sub {
+            color: #5b7c6e;
+            margin-bottom: 1.5rem;
+            border-left: 4px solid #f8b84a;
+            padding-left: 12px;
+            font-size: 0.9rem;
+        }
+        .timer-box {
+            background: #f0f7f4;
+            border-radius: 1.5rem;
+            padding: 1rem;
+            text-align: center;
+            margin-bottom: 1.8rem;
+        }
+        .time {
+            font-size: 4rem;
+            font-weight: 800;
+            font-family: monospace;
+            letter-spacing: 4px;
+            color: #1e3a2f;
+        }
+        .timer-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin: 1rem 0 0.5rem;
+        }
+        button {
+            background: #f8b84a;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover {
+            background: #e0a23b;
+            transform: scale(0.97);
+        }
+        .task-section {
+            margin-top: 1rem;
+        }
+        .task-add {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 1rem;
+        }
+        .task-add input {
+            flex: 1;
+            padding: 10px;
+            border-radius: 30px;
+            border: 1px solid #ccc;
+        }
+        .task-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .task-list li {
+            background: #f9f9f9;
+            margin: 8px 0;
+            padding: 10px 15px;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid #e0e0e0;
+        }
+        .task-list li.completed {
+            background: #e0ece8;
+            text-decoration: line-through;
+            opacity: 0.7;
+        }
+        .task-list li input {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+        .delete-task {
+            margin-left: auto;
+            background: #ddd;
+            border-radius: 50%;
+            width: 26px;
+            height: 26px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .stats {
+            margin-top: 1rem;
+            font-size: 0.85rem;
+            text-align: center;
+            background: #fef7e8;
+            padding: 10px;
+            border-radius: 2rem;
+        }
+        footer {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 0.7rem;
+            color: #7c9a8c;
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>🍅 Pomodoro Timer + Tugas</h1>
+    <div class="sub">Fokus 25 menit | Break 5 menit | Long break 15 menit</div>
+
+    <div class="timer-box">
+        <div class="time" id="timerDisplay">25:00</div>
+        <div class="timer-buttons">
+            <button id="startBtn">▶ Mulai</button>
+            <button id="pauseBtn">⏸ Jeda</button>
+            <button id="resetBtn">⟳ Reset</button>
+        </div>
+        <div id="sessionLabel" style="margin-top: 10px; font-weight: bold;">🧠 Fokus</div>
+    </div>
+
+    <div class="task-section">
+        <div class="task-add">
+            <input type="text" id="taskInput" placeholder="Tulis tugas, misal: baca jurnal...">
+            <button id="addTaskBtn">+ Tambah</button>
+        </div>
+        <ul class="task-list" id="taskList"></ul>
+    </div>
+
+    <div class="stats" id="statsArea">
+        ✅ Sesi fokus selesai: <span id="pomodoroCount">0</span> &nbsp; | &nbsp; 
+        🎯 Tugas selesai: <span id="tasksDone">0</span>
+    </div>
+    <footer>💡 Centang tugas selesai — langsung terasa produktif!</footer>
+</div>
+
+<script>
+    // Timer variables
+    let timeLeft = 25 * 60;  // detik
+    let timerId = null;
+    let isFocus = true;
+    let pomodoroCount = 0;
+    let currentMode = "focus"; // focus, shortBreak, longBreak
+
+    // DOM elements
+    const timerDisplay = document.getElementById('timerDisplay');
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const sessionLabel = document.getElementById('sessionLabel');
+    const pomodoroCountSpan = document.getElementById('pomodoroCount');
+    const tasksDoneSpan = document.getElementById('tasksDone');
+
+    // Task list array
+    let tasks = [];
+    let tasksCompletedCount = 0;
+
+    // Load from localStorage
+    function loadTasks() {
+        const saved = localStorage.getItem('pomodoro_tasks');
+        if (saved) {
+            tasks = JSON.parse(saved);
+        } else {
+            tasks = [
+                { text: "Contoh: Riset topik tugas akhir", completed: false },
+                { text: "Contoh: Buat outline presentasi", completed: false }
+            ];
+        }
+        tasksCompletedCount = tasks.filter(t => t.completed).length;
+        updateTasksUI();
+        updateStatsUI();
+    }
+
+    function saveTasks() {
+        localStorage.setItem('pomodoro_tasks', JSON.stringify(tasks));
+        tasksCompletedCount = tasks.filter(t => t.completed).length;
+        updateStatsUI();
+    }
+
+    function updateTasksUI() {
+        const list = document.getElementById('taskList');
+        list.innerHTML = '';
+        tasks.forEach((task, idx) => {
+            const li = document.createElement('li');
+            li.className = task.completed ? 'completed' : '';
+            const chk = document.createElement('input');
+            chk.type = 'checkbox';
+            chk.checked = task.completed;
+            chk.addEventListener('change', () => {
+                tasks[idx].completed = chk.checked;
+                saveTasks();
+                updateTasksUI();
+            });
+            const span = document.createElement('span');
+            span.innerText = task.text;
+            span.style.flex = '1';
+            const deleteBtn = document.createElement('span');
+            deleteBtn.innerText = '🗑️';
+            deleteBtn.className = 'delete-task';
+            deleteBtn.onclick = () => {
+                tasks.splice(idx, 1);
+                saveTasks();
+                updateTasksUI();
+            };
+            li.appendChild(chk);
+            li.appendChild(span);
+            li.appendChild(deleteBtn);
+            list.appendChild(li);
+        });
+        tasksDoneSpan.innerText = tasksCompletedCount;
+    }
+
+    function updateStatsUI() {
+        tasksDoneSpan.innerText = tasksCompletedCount;
+        pomodoroCountSpan.innerText = pomodoroCount;
+    }
+
+    // Timer logic
+    function updateTimerDisplay() {
+        let minutes = Math.floor(timeLeft / 60);
+        let seconds = timeLeft % 60;
+        timerDisplay.textContent = `${minutes.toString().padStart(2,'0')}:${seconds.toString().padStart(2,'0')}`;
+    }
+
+    function switchMode(mode) {
+        if (mode === 'focus') {
+            timeLeft = 25 * 60;
+            sessionLabel.innerHTML = '🧠 Fokus 25 menit';
+            currentMode = 'focus';
+        } else if (mode === 'shortBreak') {
+            timeLeft = 5 * 60;
+            sessionLabel.innerHTML = '☕ Istirahat pendek 5 menit';
+            currentMode = 'shortBreak';
+        } else if (mode === 'longBreak') {
+            timeLeft = 15 * 60;
+            sessionLabel.innerHTML = '🌿 Istirahat panjang 15 menit';
+            currentMode = 'longBreak';
+        }
+        updateTimerDisplay();
+    }
+
+    function timerTick() {
+        if (timeLeft <= 0) {
+            // Timer habis
+            if (currentMode === 'focus') {
+                pomodoroCount++;
+                updateStatsUI();
+                // Play suara (opsional, bisa tambah beep)
+                if (pomodoroCount % 4 === 0) {
+                    switchMode('longBreak');
+                } else {
+                    switchMode('shortBreak');
+                }
+            } else {
+                // break selesai -> balik ke focus
+                switchMode('focus');
+            }
+            // Bisa tambahkan notifikasi browser
+            if (Notification.permission === 'granted') {
+                new Notification('Pomodoro selesai!', { body: currentMode === 'focus' ? 'Waktunya istirahat!' : 'Mulai fokus lagi!' });
+            }
+            // Stop timer otomatis setelah switch
+            if (timerId) {
+                clearInterval(timerId);
+                timerId = null;
+            }
+            // Jangan restart otomatis, biar user klik start lagi
+            return;
+        }
+        timeLeft--;
+        updateTimerDisplay();
+    }
+
+    function startTimer() {
+        if (timerId) return;
+        timerId = setInterval(timerTick, 1000);
+    }
+
+    function pauseTimer() {
+        if (timerId) {
+            clearInterval(timerId);
+            timerId = null;
+        }
+    }
+
+    function resetTimer() {
+        pauseTimer();
+        if (currentMode === 'focus') {
+            timeLeft = 25 * 60;
+        } else if (currentMode === 'shortBreak') {
+            timeLeft = 5 * 60;
+        } else {
+            timeLeft = 15 * 60;
+        }
+        updateTimerDisplay();
+    }
+
+    // Event listeners
+    startBtn.addEventListener('click', startTimer);
+    pauseBtn.addEventListener('click', pauseTimer);
+    resetBtn.addEventListener('click', resetTimer);
+
+    // Add new task
+    document.getElementById('addTaskBtn').addEventListener('click', () => {
+        const input = document.getElementById('taskInput');
+        const text = input.value.trim();
+        if (text === '') return;
+        tasks.push({ text, completed: false });
+        saveTasks();
+        updateTasksUI();
+        input.value = '';
+    });
+
+    // request notifikasi (opsional)
+    if (Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+        Notification.requestPermission();
+    }
+
+    loadTasks();
+    updateTimerDisplay();
+</script>
+</body>
+</html>
